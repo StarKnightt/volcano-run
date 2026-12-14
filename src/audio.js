@@ -28,8 +28,7 @@ export function engine(rate) {
     const near = exp(-dist / 570)
     const crash = s.mode === 'dead' ? exp(-s.beat * 2) : 0
     const calm = s.mode === 'won' ? Math.min(1, s.beat * 0.58) : 0
-    const ambient = Math.min(1, near * 0.44 + exp(-Math.max(0, s.agl) / 24) * (1 - s.dawn))
-    const hiss = ambient + 1.5 * s.heat
+    const hiss = Math.max(s.heat, Math.min(1, near * 0.44 + exp(-Math.max(0, s.agl) / 24) * (1 - s.dawn)))
     const volume = (s.warning || s.limit) && s.mode === 'fly' ? 1 : 0
     // Two short rising notes on a real crossing, never on checkpoint respawn.
     const age = s.clock - s.clearedAt

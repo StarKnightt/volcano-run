@@ -126,16 +126,6 @@ function crossed(s, x, y, z, film) {
   const t = (gz - z) / (s.z - z)
   return Math.hypot(lerp(x, s.x, t) - gx, lerp(y, s.y, t) - gy) <= radii[s.cp]
 }
-function heatRate(s, bankDistance) {
-  if (s.agl >= 60 || bankDistance >= 20) return -0.21
-  // A stationary hover fills the meter in 3 s at 10 m and about 9 s at 40 m.
-  const depth = 1 - Math.max(0, s.agl) / 60
-  const hover = depth * (0.3 + 0.12 * depth)
-  const vent = 1 + smooth(75, 0, Math.hypot(s.x, s.z))
-  // Airflow during a moving climb lets the pilot clear the long CP1 channel.
-  const airflow = 1 + Math.abs(s.speed) / 30 + Math.max(0, s.vy) / 8
-  return hover * smooth(20, 0, bankDistance) * vent / airflow
-}
 export function step(s, input, dt, film = false) {
   s.clock += dt
   s.beat += dt
@@ -172,20 +162,22 @@ export function step(s, input, dt, film = false) {
   s.ash = clamp(s.ash + dt * (density * 0.191 - (1 - density) * 0.145), 0, 1)
   if (s.ash >= 1) s.failed = true
   if (s.ash < 0.67) s.failed = false
-  if (!film) s.heat = clamp(s.heat + dt * heatRate(s, g.d), 0, 1)
+  const scorch = smooth(21, 0, Math.max(0, g.d) * 1.7 + Math.max(s.agl, 0))
+  s.heat = clamp(s.heat + dt * (scorch * 0.35 - (1 - scorch) * 0.21), 0, 1)
   s.warning = s.failed
     ? 'FLAMEOUT  /  EXIT ASH'
     : s.ash > 0.56
       ? 'ASH  /  EXIT PLUME'
-      : density > 0.4
-        ? 'ASH INTAKE'
-        : ''
+      : s.heat > 0.18
+        ? 'HEAT  /  CLIMB'
+        : density > 0.4
+          ? 'ASH INTAKE'
+          : ''
   if (s.heat >= 1) return die('Engine overheated')
   if (bombImpact(s, dt, film)) return die('Lava bomb impact')
   const ahead = surface(s.x + Math.sin(s.yaw) * s.speed * 1.7, s.z - Math.cos(s.yaw) * s.speed * 1.7)
   if (g.radius >= 19 && (s.agl < 12 || s.y + s.vy * 1.7 < ahead.y + 10))
     s.warning = g.d < 3 ? 'LAVA  /  CLIMB' : 'TERRAIN  /  CLIMB'
-  if (s.heat >= 0.6) s.warning = 'OVERHEAT  /  CLIMB'
   if (s.danger && !s.warning) s.warning = bombWarning
   if (!film) {
     const lost = !inZone(s.x, s.z)

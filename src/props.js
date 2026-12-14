@@ -509,14 +509,12 @@ export function cockpit(camera) {
     circle(9, '#969696')
     g.restore()
   }
-  let last = -1, lastHeat
-  return (s, on, yaw, pitch, live) => {
+  let last = -1
+  return (s, on, yaw, pitch) => {
     cab.visible = on
     // Undo the camera's head turn so the instruments stay with the aircraft.
     if (on) cab.rotation.set(-pitch, -yaw, 0)
-    const heat = live ? Math.round(s.heat * 100) : null
-    if (!on || (heat === lastHeat && Math.abs(last - s.clock) < 0.067)) return
-    lastHeat = heat
+    if (!on || Math.abs(last - s.clock) < 0.067) return
     last = s.clock
     g.clearRect(0, 0, 2048, 562)
     const grad = g.createLinearGradient(0, 0, 0, 500)
@@ -588,19 +586,13 @@ export function cockpit(camera) {
         g.fillRect(x - 101, 102, 202, 196)
         g.font = 'bold 20px monospace'
         g.fillStyle = '#a9bbb9'
-        const label = live ? 'HEAT    ' + heat + '%' : 'TURBINE   °C'
-        g.fillText(i === 4 ? label : 'COM  1', x - 86, 135)
+        g.fillText(i === 4 ? 'TURBINE   °C' : 'COM  1', x - 86, 135)
         g.font = 'bold 36px monospace'
         g.fillStyle = '#ffbf79'
         g.fillText(i === 4 ? Math.round(405 + 480 * s.heat) + '  °C' : '121.50', x - 80, 189)
         for (let j = 0; j < 6; j++) {
-          g.fillStyle = '#404448'
+          g.fillStyle = i === 4 && j < 4 ? '#96cab2' : '#404448'
           g.fillRect(x - 84 + j * 29, 208, 24, 18)
-          if (i === 4) {
-            const bars = live ? 6 * s.heat : 4
-            g.fillStyle = s.heat >= 0.6 ? '#ff8969' : '#96cab2'
-            g.fillRect(x - 84 + j * 29, 208, 24 * Math.min(1, Math.max(0, bars - j)), 18)
-          }
           g.fillStyle = '#969c9f'
           g.fillRect(x - 83 + j * 29, 251, 18, 28)
           g.fillStyle = '#35373a'
