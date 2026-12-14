@@ -29,12 +29,14 @@ Open the URL Vite prints. The first movement key starts the run. Press a control
 
 ## Fly the route
 
-Begin climbing as you accelerate. The diamond shows the next checkpoint's bearing and range. The arrow below it gives the height change to aim for. Altitude on the instrument strip is clearance above the ground. A warning chime accompanies threats.
+Follow the mint pillar and fly through the glowing ring. The upper-left panel shows horizontal distance and the climb or descent to the centre. A mint arrow points toward an off-screen target, even during mouse look. A two-note chime, a brief flash and a cleared message confirm each save. If you miss, turn back through the same ring.
 
-- Keep clear of glowing rocks and the trails behind them. A direct hit ends the flight.
-- Cross the plume with forward speed. A full ash meter cuts power. Steer out while autorotating and the engine relights when the meter falls below 67%.
-- Climb away from a rising heat meter. Lava contact, overheating and hard impacts cause a crash.
-- After checkpoint three, line up with the H and release forward thrust early. Aim for under 30 km/h and tap Shift to keep your descent below 5 m/s. A soft touchdown inside the marked pad stops the clock.
+1. **Lava valley** (22 m radius). Climb about 23 m from launch to reach a height of 170 m. Ease off W as you reach the ring. The lava is only about 13 m below your skids at the centre. Climb if the heat meter rises.
+2. **Crater rim** (33 m radius). Hold Space and pulse W on the climb to 375 m. Build speed again as you reach the rim. Watch for the orange bomb marker and change speed, height or heading when it appears. Within 560 m of the vent, some rocks head for where you will be if you keep flying straight.
+3. **Far slope** (40 m radius). Turn right toward the beacon through the ash. Keep moving and clear the far rim before descending toward 358 m. A full ash meter cuts power. Steer out while autorotating and the engine relights below 67% ash.
+4. **Ridge 09**. Once all three rings are clear, line up with the H and release forward thrust early. Aim for under 30 km/h and tap Shift to keep your descent below 5 m/s. A soft touchdown inside the marked pad stops the clock.
+
+**Flight limits.** The rescue zone narrows to 340 m across at the vent. Stay near the route and below the **410 m ceiling**. The instrument strip shows your height against this ceiling and your clearance above terrain (AGL) separately. If you stray out or climb too high, turn back or descend immediately. Return inside both limits within four seconds or the engine fails and the game records a death. Press R or click to restart at the last cleared ring, or at launch if you haven't cleared one.
 
 Use [HUD-free flight](http://localhost:5173/?hud=0) or the [fixed hero camera](http://localhost:5173/?hud=0&cam=hero). The other camera names are `wide`, `cockpit`, `lava`, `ash` and `dawn`.
 
@@ -46,17 +48,18 @@ The helicopter, instruments, rotor wash, deck and terrain are generated with Thr
 
 ## Verify or record
 
-`npm test` runs the hazard, recovery, checkpoint, flight and audio tests without a browser. The remaining commands use a running dev server at http://localhost:5173 and installed Chrome. Build first for the standalone test.
+`npm test` checks gate crossings, route limits, hazards, recovery, restarts and audio. It compares forward-only and careful keyboard runs at 20 launch times without a browser. The remaining commands use a running dev server at http://localhost:5173 and installed Chrome. Build first for the standalone test.
 
 | Command | Result |
 | --- | --- |
 | `node tools/smoke.mjs` | Exercises keyboard controls, crash, click restart and the standalone file |
-| `node tools/perf.mjs` | Measures live 1080p chase and cockpit views and the entire scripted flight |
+| `node tools/hud.mjs` | Flies the standalone game to touchdown and saves five viewport captures in `.work/hud` |
+| `node tools/perf.mjs --live-only` | Measures 1080p chase and cockpit frame rates. Omit the flag to also benchmark the scripted film route |
 | `npm run shots -- .work/stills` | Captures the six fixed views without the HUD |
 | `node tools/preview.mjs` | Samples the film's camera cuts in `.work/filmstrip` |
 | `npm run film` | Replaces `media/volcano-run.mp4` with a new recording |
 
-The film controller follows the route through the same flight physics. It lands without deaths at 66.8 seconds. The shot holds through 71.32 seconds. Each frame is drawn at 3840 × 2160, downsampled to 1920 × 1080 and encoded at 60 fps using WebCodecs. The recorder checks for another FFmpeg process before starting and measures bitrate before muxing. Windows x64 FFmpeg and FFprobe are optional npm dependencies. On other platforms, install both on the executable path. The included H.264 recording is about 363 MB and has a measured video rate of 40.47 Mbps.
+The film controller keeps the original route and uses the same flight physics. It lands without deaths at 66.8 seconds. The shot holds through 71.32 seconds. Each frame is drawn at 3840 × 2160, downsampled to 1920 × 1080 and encoded at 60 fps using WebCodecs. The recorder checks for another FFmpeg process before starting and measures bitrate before muxing. Windows x64 FFmpeg and FFprobe are optional npm dependencies. On other platforms, install both on the executable path. The included H.264 recording is about 363 MB and has a measured video rate of 40.47 Mbps.
 
 ## Visual review
 

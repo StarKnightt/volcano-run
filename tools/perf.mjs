@@ -32,6 +32,13 @@ try {
     await page.screenshot({ path: '.work/' + label + '.png' })
   }
   await page.keyboard.up('w')
+  if (!process.argv.includes('--live-only')) await scripted()
+  if (errors.length) throw Error(errors.join('\n'))
+} finally {
+  await browser.close()
+}
+
+async function scripted() {
   await page.goto('http://localhost:5173/?test&render&hud=0')
   await page.waitForFunction(() => window.ready)
   const results = await page.evaluate(async (count) => {
@@ -60,7 +67,4 @@ try {
   assert.equal(results.status, 'won')
   assert.equal(results.deaths, 0)
   assert.equal(results.checkpoints, 3)
-  if (errors.length) throw Error(errors.join('\n'))
-} finally {
-  await browser.close()
 }

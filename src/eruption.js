@@ -1,5 +1,5 @@
 ﻿import * as T from 'three'
-import { bombAt, bombs, stormPeriod } from './flight.js'
+import { bombAt, bombs, shotSlots, stormPeriod } from './flight.js'
 import { mulberry32 } from './core.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -139,6 +139,7 @@ export function eruption(scene, u) {
   const dust = particles(scene, u, 640, 'wash'),
     debris = particles(scene, u, 190, 'crash')
   const bolts = [4, 8, 234, 95].map((seed) => lightning(scene, seed))
+  const capacity = bombs.length + shotSlots
   const rocks = new T.InstancedMesh(
     new T.DodecahedronGeometry(1, 2),
     new T.ShaderMaterial({
@@ -148,15 +149,15 @@ export function eruption(scene, u) {
       gl_FragColor=vec4(vec3(.38,.016,.002)+temp*vec3(2.75,.35,.01),1.);
     }`,
     }),
-    bombs.length,
+    capacity,
   )
   rocks.frustumCulled = false
   scene.add(rocks)
   // A cloud of fragments falls away from each hot core along its own ballistic arc.
   const count = 96,
     geo = new T.BufferGeometry()
-  const positions = new T.BufferAttribute(new Float32Array(3 * count * bombs.length), 3)
-  const weight = new T.BufferAttribute(new Float32Array(count * bombs.length), 1)
+  const positions = new T.BufferAttribute(new Float32Array(3 * count * capacity), 3)
+  const weight = new T.BufferAttribute(new Float32Array(count * capacity), 1)
   for (let i = 0; i < weight.count; i++) weight.setX(i, 1 - (i % count) / count)
   geo.setAttribute('position', positions)
   geo.setAttribute('heat', weight)
@@ -193,7 +194,11 @@ export function eruption(scene, u) {
       mesh.visible = Math.floor(s.clock / stormPeriod) % bolts.length === i && u.bolt.value > 0.084
       if (mesh.visible) mesh.material.uniforms.amp.value = u.bolt.value
     })
-    bombs.forEach((b, i) => {
+    let active = 0
+    for (let slot = 0; slot < capacity; slot++) {
+      const b = bombs[slot] || s.shots[slot - bombs.length]
+      if (!b) continue
+      const i = active++
       const p = bombAt(b, s.clock)
       obj.position.set(p.x, p.y, p.z)
       obj.rotation.set(s.clock, i, s.clock * 2)
@@ -212,7 +217,9 @@ export function eruption(scene, u) {
           b.vz * a + Math.sin(seed * 82) * k * 7,
         )
       }
-    })
+    }
+    rocks.count = active
+    geo.setDrawRange(0, active * count)
     rocks.instanceMatrix.needsUpdate = positions.needsUpdate = true
   }
 }

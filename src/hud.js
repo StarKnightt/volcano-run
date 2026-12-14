@@ -1,6 +1,6 @@
-﻿import { gates } from './land.js'
-import { angleDelta } from './flight.js'
-import { clamp } from './core.js'
+﻿import { Vector3 } from 'three'
+import { bombWarning } from './flight.js'
+import { gates, ceiling, grace } from './land.js'
 const stamp = (time) =>
   [Math.floor(time / 60), Math.floor(time % 60)].map((v) => String(v).padStart(2, '0')).join(':')
 const white = '#f1f6f5',
@@ -8,7 +8,7 @@ const white = '#f1f6f5',
   mint = '#8cf2db',
   quiet = '#b4c5d0',
   alert = '#ff8969'
-export function hud() {
+export function hud(camera) {
   const el = document.createElement('canvas')
   document.body.appendChild(el)
   el.id = 'hud'
@@ -36,20 +36,56 @@ export function hud() {
     g.fillStyle = v > 0.54 ? alert : col
     g.fillRect(x, y + 9, v * 115, 4)
   }
-  return (s, started, inside, showLookHint) => {
-    const dpr = Math.min(2, devicePixelRatio),
-      scale = Math.min(1.33, innerWidth / 1040, innerHeight / 640),
-      k = dpr * scale
-    const w = innerWidth / scale,
-      h = innerHeight / scale,
-      c = w / 2
-    if (el.width !== Math.floor(innerWidth * dpr) || el.height !== Math.floor(innerHeight * dpr)) {
-      el.width = innerWidth * dpr
-      el.height = innerHeight * dpr
-      el.style.width = innerWidth + 'px'
-      el.style.height = innerHeight + 'px'
+  const point = new Vector3()
+  // Project through the actual chase/cockpit camera, including mouse look and bank.
+  function marker(x, y, z, w, h, threat, pad) {
+    point.set(x, y, z).applyMatrix4(camera.matrixWorldInverse)
+    let dx = point.x < 0 ? -w : w, dy = 0
+    if (point.z < -0.01) {
+      point.applyMatrix4(camera.projectionMatrix)
+      dx = point.x * w / 2
+      dy = -point.y * h / 2
     }
-    g.setTransform(k, 0, 0, k, 0, 0)
+    const margin = dy < 0 ? 16 : 130
+    const edge = Math.max(1, Math.abs(dx) / (w / 2 - 34), Math.abs(dy) / (h / 2 - margin))
+    g.save()
+    g.translate(w / 2 + dx / edge, h / 2 + dy / edge)
+    g.shadowColor = '#07121d'
+    g.shadowBlur = 5
+    g.strokeStyle = threat ? alert : mint
+    g.lineWidth = threat || edge > 1 ? 3 : 2
+    g.beginPath()
+    if (edge > 1) {
+      g.rotate(Math.atan2(dy, dx))
+      g.moveTo(-7, -11)
+      g.lineTo(7, 0)
+      g.lineTo(-7, 11)
+    } else if (threat) {
+      g.arc(0, 0, 16, 0, Math.PI * 2)
+    } else {
+      const r = pad ? 12 : 5
+      g.moveTo(0, -r)
+      g.lineTo(r, 0)
+      g.lineTo(0, r)
+      g.lineTo(-r, 0)
+      g.closePath()
+    }
+    g.stroke()
+    g.restore()
+  }
+  return (s, started, inside, showLookHint) => {
+    // Size the backing store from the fixed overlay's CSS box, even at fractional zoom.
+    const width = el.clientWidth, height = el.clientHeight
+    if (!width || !height) return
+    const dpr = Math.min(2, devicePixelRatio)
+    const pw = Math.round(width * dpr), ph = Math.round(height * dpr)
+    if (el.width !== pw || el.height !== ph) {
+      el.width = pw
+      el.height = ph
+    }
+    const scale = Math.min(1.45, width / 1136, height / 680)
+    const w = width / scale, h = height / scale, c = w / 2
+    g.setTransform(pw / w, 0, 0, ph / h, 0, 0)
     g.clearRect(0, 0, w, h)
     if (s.mode !== 'fly') {
       if (s.mode === 'dead' && s.beat < 0.75) return
@@ -80,87 +116,84 @@ export function hud() {
     const [x, y, z] = gates[s.cp],
       range = Math.hypot(x - s.x, z - s.z),
       last = s.cp === 3
-    plate(26, 25, 221, 62)
-    text('VOLCANO  RUN', 43, 49, 15)
-    text(last ? 'RIDGE 09   /   LAND' : 'CHECKPOINT   0' + (s.cp + 1) + '   /   03', 43, 71, 12, mint)
+    const age = s.clock - s.clearedAt
+    const close = last && range < 35
+    const label = ['LAVA VALLEY', 'CRATER RIM', 'FAR SLOPE', 'LANDING'][s.cp]
+    // Leave the upper centre free for the rim gate during the steep climb.
+    plate(26, 25, 432, 62)
+    text('VOLCANO  RUN', 43, 49, 13)
+    text(age < 2 ? 'CHECKPOINT ' + s.cp + ' CLEARED' : label, 440, 49, 12, age < 2 ? mint : quiet, 'right')
+    if (age < 0.6) {
+      g.fillStyle = 'rgba(126,255,221,' + 0.16 * (1 - age / 0.6) + ')'
+      g.fillRect(0, 0, w, h)
+    }
     plate(w - 219, 25, 193, 62)
     text('TIME', w - 201, 48, 11, quiet)
     text(stamp(s.time), w - 201, 72, 19)
     text('DEATHS', w - 109, 48, 11, quiet)
     text(s.deaths, w - 109, 72, 19)
-    const bearing = angleDelta(Math.atan2(x - s.x, s.z - z) - s.yaw)
-    const mx = c + clamp(bearing / 0.94, -1, 1) * (c - 131)
-    const my = clamp(h * (0.39 - Math.atan2(y - s.y, range) * 0.64), 127, h * 0.64)
-    const close = last && range < 35
-    if (!close) {
-      g.save()
-      g.translate(mx, my)
-      g.shadowColor = '#101419'
-      g.shadowBlur = 6
-      g.strokeStyle = mint
-      g.lineWidth = 2
-      g.beginPath()
-      if (Math.abs(bearing) > 0.88) {
-        const a = Math.sign(bearing)
-        g.moveTo(-a * 6, -10)
-        g.lineTo(a * 7, 0)
-        g.lineTo(-a * 6, 10)
-      } else {
-        g.moveTo(0, -11)
-        g.lineTo(10, 0)
-        g.lineTo(0, 11)
-        g.lineTo(-10, 0)
-        g.closePath()
-      }
-      g.stroke()
-      text(Math.round(range) + ' m', 0, 32, 15, white, 'center')
-      if (!last && Math.abs(y - s.y) > 36)
-        text((y > s.y ? '↑  ' : '↓  ') + Math.round(Math.abs(y - s.y)) + ' m', 0, 50, 13, gold, 'center')
-      g.restore()
+
+    const diff = Math.round(y - s.y)
+    const adjust = Math.abs(diff) <= 2 ? 'hold height' : (diff > 0 ? 'climb ' : 'descend ') + Math.abs(diff) + ' m'
+    const target = last ? 'RIDGE 09' : 'CHECKPOINT ' + (s.cp + 1)
+    const distance = Math.round(range).toLocaleString('en-US')
+    const along = (x - s.x) * Math.sin(s.yaw) + (s.z - z) * Math.cos(s.yaw)
+    const direction = along < 0 ? ' behind' : ' ahead'
+    const guidance = close
+      ? range < 17 ? 'DESCEND GENTLY    ·    < 5 m/s' : 'ALIGN WITH H    ·    ' + distance + ' m'
+      : target + '   ·   ' + distance + ' m' + direction + '   ·   ' + adjust
+    text(guidance, 43, 73, 16, mint)
+    if (!close) marker(x, y, z, w, h, false, last)
+    if (s.danger) marker(s.danger.x, s.danger.y, s.danger.z, w, h, true, false)
+    if (s.limit) {
+      const seconds = Math.ceil((grace - s.outside) * 10) / 10
+      plate(26, 96, 432, 36)
+      text(s.limit + '   ·   ' + seconds.toFixed(1) + ' s', 43, 120, 15, alert)
     }
-    if (s.warning || close || (s.cp && s.beat < 1.9)) {
-      plate(c - 174, 33, 348, 38)
-      text(
-        s.warning ||
-          (close
-            ? range < 17
-              ? 'DESCEND GENTLY    ·    < 5 m/s'
-              : 'ALIGN WITH H    ·    ' + Math.ceil(range) + ' m'
-            : 'CHECKPOINT  0' + s.cp + '   SAVED'),
-        c,
-        58,
-        14,
-        s.warning ? alert : mint,
-        'center',
-      )
+    const steep = s.cp === 1 && (diff - 15) * s.speed > range * 16
+    let top = s.limit ? 141 : 96
+    if (s.danger) {
+      plate(26, top, 227, 36)
+      text(bombWarning, 43, top + 24, 15, alert)
+      top += 45
     }
-    plate(c - 319, h - 95, 638, 69)
-    for (const [i, label, num, units] of [
-      [0, 'ALTITUDE', s.agl, 'm'],
+    if (s.warning !== bombWarning && (s.warning || steep)) {
+      plate(26, top, 227, 36)
+      text(s.warning || 'CLIMB   /   EASE OFF W', 43, top + 24, 15, s.warning ? alert : gold)
+    }
+
+    const bottom = h - 42
+    plate(c - 382, bottom - 69, 764, 69)
+    for (const [i, name, num, units] of [
+      [0, 'ALTITUDE AGL', s.agl, 'm'],
       [1, 'SPEED', Math.abs(s.speed) * 3.6, 'km/h'],
       [2, 'VERTICAL', s.vy, 'm/s'],
     ]) {
-      const px = c - 300 + i * 109
-      text(label, px, h - 70, 11, quiet)
-      text(
-        (i === 2 && num > 0 ? '+' : '') + Math.round(num),
-        px,
-        h - 43,
-        22,
-        i === 2 && num < -5 ? gold : white,
-      )
-      text(units, px + 52, h - 44, 12, quiet)
+      const px = c - 362 + i * 110
+      text(name, px, bottom - 44, 11, quiet)
+      text((i === 2 && num > 0 ? '+' : '') + Math.round(num), px, bottom - 17, 22,
+        i === 2 && num < -5 ? gold : white)
+      text(units, px + 50, bottom - 18, 12, quiet)
     }
-    meter(c + 31, h - 62, 'ENGINE ASH', s.ash, mint)
-    meter(c + 183, h - 62, 'HEAT', s.heat, gold)
-    if (showLookHint) text('click to look around', w - 26, h - 32, 13, quiet, 'right')
+    text('HEIGHT / CEILING', c - 35, bottom - 44, 11, quiet)
+    text(Math.round(s.y) + ' / ' + ceiling + ' m', c - 35, bottom - 18, 16,
+      s.y > ceiling ? alert : s.y > ceiling - 20 ? gold : white)
+    meter(c + 101, bottom - 36, 'ENGINE ASH', s.ash, mint)
+    meter(c + 247, bottom - 36, 'HEAT', s.heat, gold)
+    if (showLookHint) {
+      g.save()
+      g.shadowColor = '#07121d'
+      g.shadowBlur = 5
+      text('click to look around', w - 26, bottom - 7, 13, white, 'right')
+      g.restore()
+    }
     if (!started || s.time < 6) {
-      plate(c - 314, h - 145, 628, 37)
+      plate(c - 314, bottom - 119, 628, 37)
       text(
         'W S   Thrust       A D   Turn       Space   Climb       Shift   Descend       C   ' +
           (inside ? 'Chase' : 'Cockpit'),
         c,
-        h - 121,
+        bottom - 95,
         14,
         white,
         'center',

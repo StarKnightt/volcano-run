@@ -29,7 +29,12 @@ export function engine(rate) {
     const crash = s.mode === 'dead' ? exp(-s.beat * 2) : 0
     const calm = s.mode === 'won' ? Math.min(1, s.beat * 0.58) : 0
     const hiss = Math.max(s.heat, Math.min(1, near * 0.44 + exp(-Math.max(0, s.agl) / 24) * (1 - s.dawn)))
-    const volume = s.warning && s.mode === 'fly' ? 1 : 0
+    const volume = (s.warning || s.limit) && s.mode === 'fly' ? 1 : 0
+    // Two short rising notes on a real crossing, never on checkpoint respawn.
+    const age = s.clock - s.clearedAt
+    const note = s.mode === 'fly' && age < 0.62 ? (age < 0.17 ? 659.25 : 987.77) : 0
+    const envelope = age < 0.17 ? age : age - 0.17
+    const chime = note ? 0.16 * Math.min(1, envelope * 140) * exp(-envelope * 9) : 0
     for (let i = 0; i < out.length; i++) {
       t += 1 / rate
       speed += (target - speed) * 0.00023
@@ -60,9 +65,10 @@ export function engine(rate) {
           0.018 * sin(tau * 246.94 * t) +
           0.014 * sin(tau * 329.63 * t) +
           0.048 * air)
+      const cleared = chime * sin(tau * note * t)
       out[i] = Math.tanh(
         gain *
-          (rotor + whine + wind + cone + boom + warning + morning + crash * (lo * 4 + mid + air * 0.3)) *
+          (rotor + whine + wind + cone + boom + warning + cleared + morning + crash * (lo * 4 + mid + air * 0.3)) *
           1.36,
       )
     }

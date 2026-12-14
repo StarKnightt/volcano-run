@@ -46,3 +46,13 @@ Remaining minor differences from photographs include similar reflections across 
 ## Mouse look
 
 Click to orbit in chase or look around the cockpit. The view eases back after 1.5 seconds of inactivity. Keyboard flight still works if the browser denies pointer lock. Chrome on the RTX 4060 averaged 200.0 fps in chase and 184.3 fps in cockpit with the pointer locked at 1080p.
+
+## Gameplay fixes
+
+The three rings now cross a low lava channel, the western crater rim and the far slope. Each save requires crossing the lit ring in order. The pillar fades, two notes sound and the HUD confirms the save. Guidance follows the camera during mouse look. The rescue zone narrows to 340 m across at the vent. Flying outside the zone or above 410 m starts a four-second countdown. Rocks launched within 560 m of the helicopter lead its path, with at least 0.8 seconds of warning before a lethal impact.
+
+- `npm test` passed. With an immediate start the forward-only bot hit lava at 12.63 s (one death). The careful bot changed keys every 150 ms, cleared all three rings and landed at 64.50 s (zero deaths). Across 20 starts spaced one second apart in the eruption cycle, first-attempt deaths were 20 for the forward-only bot and 3 for the careful bot. All three retries landed. These are automated playtests.
+- Tested off-centre misses, skipped gates, a wide bypass, both countdowns, returning in time, engine failure and restarts from every checkpoint. Both ash flameout and recovery occurred from a clean engine. The moving-target test confirmed a warning before impact.
+- `npm run build` and `node tools/smoke.mjs` passed, including pointer lock, keyboard controls, click restart and `?hud=0`. Chrome ran the rebuilt `dist/index.html` from a local file. Both limit warnings counted down to one death each and R restarted the flight.
+- `node tools/hud.mjs checks/gameplay` flew the local file through touchdown. Inspected [1280 × 720](checks/gameplay/1280x720.jpg), [1366 × 768](checks/gameplay/1366x768.jpg), [1855 × 936](checks/gameplay/1855x936.jpg), [1920 × 1080](checks/gameplay/1920x1080.jpg) and [2560 × 1440](checks/gameplay/2560x1440.jpg). Altitude, speed and the rest of the instrument strip fit in every capture. The third beacon stays visible through dense ash.
+- `node tools/perf.mjs --live-only` averaged 200.5 fps in chase and 162.3 fps in cockpit at 1920 × 1080 in Chrome on the RTX 4060. Chase frame time at the 95th percentile was 5.1 ms. Compared all six fixed views against the previous build. Framing matched and the largest channel difference was 2 out of 255. The original film and its route are unchanged.

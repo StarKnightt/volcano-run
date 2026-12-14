@@ -1,7 +1,7 @@
 ﻿import * as T from 'three'
 import { world } from './world.js'
 import { optics } from './optics.js'
-import { spawn, step, flash, timeline, restart, angleDelta } from './flight.js'
+import { spawn, step, flash, timeline, filmStart, restart, angleDelta } from './flight.js'
 import { height } from './land.js'
 import { installWorldTaste } from './world-taste-hook.js'
 const params = new URLSearchParams(location.search)
@@ -24,20 +24,22 @@ resize()
 addEventListener('resize', resize)
 import { helicopter, helipad, cockpit } from './props.js'
 import { eruption } from './eruption.js'
+import { beacons } from './beacons.js'
 scene.add(camera)
 const aircraft = helicopter(scene),
   panel = cockpit(camera),
   deck = helipad(scene)
 const land = world(scene),
   draw = optics(renderer, scene, camera, land.u)
-const fx = eruption(scene, land.u)
+const fx = eruption(scene, land.u),
+  markGates = beacons(scene)
 
 import { chase, filmView, positions, setView } from './director.js'
 import { hud } from './hud.js'
 import { enableAudio, sound } from './audio.js'
 import { smoothstep, lerp, clamp, deg } from './core.js'
 
-const overlay = params.get('hud') === '0' ? null : hud()
+const overlay = params.get('hud') === '0' ? null : hud(camera)
 const keys = new Set(),
   manual = params.has('render')
 let state = spawn(),
@@ -72,7 +74,7 @@ function orbitCamera(yaw, pitch) {
   camera.rotateOnWorldAxis(up, yaw).rotateX(orbit.phi - phi)
 }
 function view(name) {
-  state = spawn()
+  state = filmStart()
   state.dawn = name === 'dawn' ? 1 : 0
   state.clock = name === 'wide' || name === 'lava' ? 2 : 0
   if (name === 'dawn') Object.assign(state, { x: 135, y: 169, z: -1086, agl: 1.4 })
@@ -112,6 +114,7 @@ function render(film = false) {
   aircraft(state, pov)
   panel(state, pov, yaw, pitch)
   deck(state.clock)
+  markGates(state, !shot && !film)
   draw()
   if (!shot && !film) overlay?.(state, started, inside, !looked)
 }
@@ -132,6 +135,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return
   enableAudio()
   keys.add(e.code)
+  if (shot) state = spawn()
   shot = null
   timeScale = 1
   if (e.code === 'KeyC') {
@@ -169,7 +173,7 @@ let prev = performance.now(),
   accum = 0
 function tick(now) {
   requestAnimationFrame(tick)
-  const dt = Math.min(0.1, (now - prev) * 0.001) * timeScale
+  const dt = clamp((now - prev) * 0.001, 0, 0.1) * timeScale
   prev = now
   if (motion) {
     motion += dt

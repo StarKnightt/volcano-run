@@ -1,8 +1,17 @@
 import { createNoise, smoothstep as smooth, lerp } from './core.js'
 const { noise2: n, fbm, ridged } = createNoise(3307)
 export const pad = [135, 166, -1090]
-export const gates = [[-28, 258, 545], [238, 335, 48], [80, 245, -508], pad]
+// Vertical discs facing down the valley (+Z). The pad is a landing, not a fourth gate.
+export const gates = [[-105, 170, 515], [-105, 375, 65], [45, 358, -380], pad]
+export const radii = [22, 33, 40]
 export const start = [-155, 147, 1050]
+export const ceiling = 410
+export const grace = 4
+// Wide approaches at launch and Ridge 09 narrow to a 340 m crossing over the vent.
+export function inZone(x, z) {
+  const width = Math.min(440, 170 + Math.max(0, Math.abs(z) - 140) * 0.6)
+  return Math.abs(z) <= 1230 && Math.abs(x) <= width
+}
 const cuts = [
   [-0.35, 18, 1020],
   [0.08, 32, 1320],
