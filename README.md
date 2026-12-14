@@ -23,6 +23,7 @@ Open the URL Vite prints. The first movement key starts the run. Press a control
 | A / D | Turn left / right |
 | Space / Shift | Climb / descend |
 | C | Switch between chase and cockpit |
+| Mouse | Click to look around, Esc to release |
 | R or click after a crash | Restart at the last checkpoint |
 | R after landing | Start a fresh run |
 

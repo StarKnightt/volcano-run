@@ -36,7 +36,7 @@ export function hud() {
     g.fillStyle = v > 0.54 ? alert : col
     g.fillRect(x, y + 9, v * 115, 4)
   }
-  return (s, started, inside) => {
+  return (s, started, inside, showLookHint) => {
     const dpr = Math.min(2, devicePixelRatio),
       scale = Math.min(1.33, innerWidth / 1040, innerHeight / 640),
       k = dpr * scale
@@ -153,6 +153,7 @@ export function hud() {
     }
     meter(c + 31, h - 62, 'ENGINE ASH', s.ash, mint)
     meter(c + 183, h - 62, 'HEAT', s.heat, gold)
+    if (showLookHint) text('click to look around', w - 26, h - 32, 13, quiet, 'right')
     if (!started || s.time < 6) {
       plate(c - 314, h - 145, 628, 37)
       text(

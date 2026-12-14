@@ -510,8 +510,10 @@ export function cockpit(camera) {
     g.restore()
   }
   let last = -1
-  return (s, on) => {
+  return (s, on, yaw, pitch) => {
     cab.visible = on
+    // Undo the camera's head turn so the instruments stay with the aircraft.
+    if (on) cab.rotation.set(-pitch, -yaw, 0)
     if (!on || Math.abs(last - s.clock) < 0.067) return
     last = s.clock
     g.clearRect(0, 0, 2048, 562)

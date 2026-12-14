@@ -1,7 +1,8 @@
 ﻿import * as T from 'three'
 import { world } from './world.js'
 import { optics } from './optics.js'
-import { spawn, step, flash, timeline, restart } from './flight.js'
+import { spawn, step, flash, timeline, restart, angleDelta } from './flight.js'
+import { height } from './land.js'
 import { installWorldTaste } from './world-taste-hook.js'
 const params = new URLSearchParams(location.search)
 const renderer = new T.WebGLRenderer({
@@ -34,7 +35,7 @@ const fx = eruption(scene, land.u)
 import { chase, filmView, positions, setView } from './director.js'
 import { hud } from './hud.js'
 import { enableAudio, sound } from './audio.js'
-import { smoothstep, lerp } from './core.js'
+import { smoothstep, lerp, clamp, deg } from './core.js'
 
 const overlay = params.get('hud') === '0' ? null : hud()
 const keys = new Set(),
@@ -46,6 +47,30 @@ let state = spawn(),
   started = false,
   frames,
   motion = 0
+const canvas = renderer.domElement,
+  orbit = new T.Spherical(),
+  up = new T.Vector3(0, 1, 0)
+let looked = false,
+  lookYaw = 0,
+  lookPitch = 0,
+  lastMove = 0
+const lookWeight = () => smoothstep(2300, 1500, performance.now() - lastMove)
+function orbitCamera(yaw, pitch) {
+  // Rotate the existing shot around the helicopter, preserving its off-centre framing.
+  const offset = camera.position.sub(state)
+  orbit.setFromVector3(offset)
+  const phi = orbit.phi
+  orbit.theta += yaw
+  orbit.phi = clamp(phi + pitch, deg(20), deg(150))
+  offset.setFromSpherical(orbit)
+  const floor = height(state.x + offset.x, state.z + offset.z) + 3.3 - state.y
+  if (offset.y < floor) {
+    offset.y = floor
+    orbit.setFromVector3(offset)
+  }
+  camera.position.add(state)
+  camera.rotateOnWorldAxis(up, yaw).rotateX(orbit.phi - phi)
+}
 function view(name) {
   state = spawn()
   state.dawn = name === 'dawn' ? 1 : 0
@@ -77,14 +102,18 @@ function render(film = false) {
     }
   }
   setView(camera, pose)
+  const weight = !shot && !film && state.mode === 'fly' ? lookWeight() : 0
+  const yaw = lookYaw * weight, pitch = lookPitch * weight
+  if (!pov && (yaw || pitch)) orbitCamera(yaw, pitch)
   if (!shot) camera.rotateZ(state.bank * (pov ? 0.65 : 0.12))
+  if (pov && (yaw || pitch)) camera.rotateY(yaw).rotateX(pitch)
   land.update(state, flash(state.clock) * (1 - state.dawn))
   fx(state, renderer.domElement.height)
   aircraft(state, pov)
-  panel(state, pov)
+  panel(state, pov, yaw, pitch)
   deck(state.clock)
   draw()
-  if (!shot && !film) overlay?.(state, started, inside)
+  if (!shot && !film) overlay?.(state, started, inside, !looked)
 }
 function retry() {
   if (state.mode === 'won') {
@@ -105,14 +134,34 @@ addEventListener('keydown', (e) => {
   keys.add(e.code)
   shot = null
   timeScale = 1
-  if (e.code === 'KeyC') inside = !inside
-  else if (e.code === 'KeyR') retry()
+  if (e.code === 'KeyC') {
+    inside = !inside
+    lookYaw = lookPitch = 0
+  } else if (e.code === 'KeyR') retry()
   else started = true
 })
 addEventListener('keyup', (e) => keys.delete(e.code))
-addEventListener('pointerdown', () => {
+canvas.addEventListener('pointerdown', async () => {
   enableAudio()
-  retry()
+  if (state.mode === 'dead') return retry()
+  if (shot || manual || motion || state.mode !== 'fly' || document.pointerLockElement) return
+  try {
+    await canvas.requestPointerLock?.()
+  } catch {
+    // A denied lock leaves keyboard flight available.
+  }
+})
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement === canvas) looked = true
+})
+document.addEventListener('mousemove', ({ movementX, movementY }) => {
+  if (document.pointerLockElement !== canvas || shot || motion || state.mode !== 'fly') return
+  if (!movementX && !movementY) return
+  const weight = lookWeight()
+  const yaw = lookYaw * weight - movementX * 0.0025
+  lookYaw = inside ? clamp(yaw, -deg(100), deg(100)) : angleDelta(yaw)
+  lookPitch = clamp(lookPitch * weight - movementY * 0.0025, -deg(60), deg(50))
+  lastMove = performance.now()
 })
 addEventListener('blur', () => keys.clear())
 const held = (key) => Number(keys.has(key))
@@ -155,7 +204,11 @@ installWorldTaste({
   },
 })
 if (manual || params.has('test')) {
-  window.snapshot = () => ({ ...state, inside })
+  window.snapshot = () => ({
+    ...state, inside,
+    eye: camera.position.toArray(),
+    direction: camera.getWorldDirection(new T.Vector3()).toArray(),
+  })
   window.frame = (index) => {
     frames ??= timeline()
     state = { ...frames[index] }

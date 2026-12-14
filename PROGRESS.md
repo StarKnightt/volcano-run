@@ -42,3 +42,7 @@ Remaining minor differences from photographs include similar reflections across 
 - The simple forward-only run crashed into terrain after 12.47 seconds. The careful keyboard simulation completed the run in 66.9 seconds. Hazard, warning, recovery and restart checks pass with npm test. No external first-time players took part.
 - Checked the process list and NVIDIA encoder load before rendering. No competing FFmpeg process, 0% encoder use. The third hardware encode met the measured target after two undershoots. The [film](media/volcano-run.mp4) was drawn at 3840 × 2160. FFprobe confirms H.264 at 1920 × 1080, 60 fps, 40.47 Mbps video, 71.316667 seconds and 48 kHz AAC. Decoded and inspected the full timeline, opening lightning and final touchdown. Audio peaks at −2.6 dB.
 - README and reference credits are ready. PROMPT.md is byte-identical to GOAL.md. Local commit only.
+
+## Mouse look
+
+Click to orbit in chase or look around the cockpit. The view eases back after 1.5 seconds of inactivity. Keyboard flight still works if the browser denies pointer lock. Chrome on the RTX 4060 averaged 200.0 fps in chase and 184.3 fps in cockpit with the pointer locked at 1080p.
