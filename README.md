@@ -1,10 +1,14 @@
-﻿![Rescue helicopter and volcanic lightning over the crater](checks/round-4/hero.png)
+![Rescue helicopter and volcanic lightning over the crater](checks/round-4/hero.png)
+
+<p align="center">
+  <a href="https://buymeacoffee.com/prasenx"><img src="https://raw.githubusercontent.com/StarKnightt/StarKnightt/main/assets/support/bmc-button.png" alt="Buy me a coffee" height="44"></a>&nbsp;&nbsp;<a href="https://github.com/sponsors/StarKnightt"><img src="https://raw.githubusercontent.com/StarKnightt/StarKnightt/main/assets/support/github-sponsor.svg" alt="Sponsor on GitHub" height="44"></a>
+</p>
 
 # Volcano Run
 
 Fly a rescue helicopter across an erupting caldera at night. Clear three checkpoints, get out of the ash before the engine quits, and land on Ridge 09 at first light.
 
-**[Play locally](http://localhost:5173/)** · **[Watch the flight](media/volcano-run.mp4)** · Hosted play link pending
+**[Play in your browser](https://starknightt.github.io/volcano-run/)** · [Run locally](#start)
 
 ## Start
 

@@ -3,3 +3,10 @@ dist/
 .work/
 .preview.jpg
 .world-check/
+
+media/*.mp4
+run-*.ps1
+FIXES.md
+HEAT.md
+MOUSE.md
+GOAL.md
