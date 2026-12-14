@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.work/
+.preview.jpg
+.world-check/
