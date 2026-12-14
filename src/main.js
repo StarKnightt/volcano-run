@@ -112,11 +112,12 @@ function render(film = false) {
   land.update(state, flash(state.clock) * (1 - state.dawn))
   fx(state, renderer.domElement.height)
   aircraft(state, pov)
-  panel(state, pov, yaw, pitch)
+  const live = !shot && !film
+  panel(state, pov, yaw, pitch, live)
   deck(state.clock)
-  markGates(state, !shot && !film)
-  draw()
-  if (!shot && !film) overlay?.(state, started, inside, !looked)
+  markGates(state, live)
+  draw(live && overlay ? state.heat : 0)
+  if (live) overlay?.(state, started, inside, !looked)
 }
 function retry() {
   if (state.mode === 'won') {

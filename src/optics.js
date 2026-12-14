@@ -66,7 +66,7 @@ void main(){
 }`
 const combine = /*glsl*/ `
 uniform sampler2D base,haze,depthMap,tex;
-uniform float t;
+uniform float t,heat;
 varying vec2 v;
 void main(){
   vec3 c=texture2D(base,v).rgb;
@@ -74,9 +74,14 @@ void main(){
   float far=smoothstep(.996,.999,texture2D(depthMap,v).r);
   float fire=smoothstep(.18,1.4,c.r-c.b*2.);
   vec2 offset=texture2D(tex,v*vec2(2.,.62)-vec2(.02,.34)*t).gb-.5;
-  c=texture2D(base,v+offset*.003*fire).rgb;
+  // Reuse the rising lava noise, leaving the nearby cockpit and aircraft steady.
+  c=texture2D(base,v+offset*(.003*fire+.005*heat*far)).rgb;
   float light=c.b>c.r?.72*smoothstep(.08,3.9,c.b):.88*smoothstep(1.1,4.,c.r);
-  gl_FragColor=vec4(mix(c,c*(1.-ash.a)+ash.rgb,far*(1.-.88*light)),1.);
+  vec3 col=mix(c,c*(1.-ash.a)+ash.rgb,far*(1.-.88*light));
+  vec2 frame=4.*v*(1.-v);
+  float rim=1.-frame.x*frame.y;
+  col+=vec3(.16,.022,.002)*heat*rim*rim*rim;
+  gl_FragColor=vec4(col,1.);
 }`
 const filter = /*glsl*/ `
 uniform sampler2D img;
@@ -144,7 +149,7 @@ export function optics(renderer, scene, camera, u) {
     unproject: camera.projectionMatrixInverse,
     depthMap: base.depthTexture,
   })
-  const comp = pass(combine, { base: base.texture, haze: haze.texture, depthMap: base.depthTexture })
+  const comp = pass(combine, { base: base.texture, haze: haze.texture, depthMap: base.depthTexture, heat: 0 })
   const scale = pass(filter, { pixel: new T.Vector2(), img: null, bright: 0 })
   const out = pass(finish, {
     pixel: new T.Vector2(),
@@ -159,7 +164,7 @@ export function optics(renderer, scene, camera, u) {
     renderer.setRenderTarget(dest)
     renderer.render(quad, cam)
   }
-  return () => {
+  return (heat) => {
     const { width: w, height: h } = renderer.domElement
     if (base.width !== w || base.height !== h) {
       base.setSize(w, h)
@@ -171,6 +176,7 @@ export function optics(renderer, scene, camera, u) {
     renderer.setRenderTarget(base)
     renderer.render(scene, camera)
     draw(gas, haze)
+    comp.uniforms.heat.value = heat
     draw(comp, merged)
     let prev = merged
     for (const level of levels) {
