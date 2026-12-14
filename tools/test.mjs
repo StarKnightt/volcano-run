@@ -95,6 +95,28 @@ while (channel(x, z) > -4 && x < 450) x++
 assert(x < 450)
 const y = height(x, z)
 expectDeath(run(flight(x, y + 4, z), 6), 'Engine overheated')
+// Measure clearance from the skids, as on the HUD. Hover far from the vent and plume.
+const hover = (agl) => flight(x, y + 1.62 + agl, z)
+for (const [agl, min, max] of [[10, 2.8, 3.2], [40, 8, 10]]) {
+  const data = run(hover(agl), max)
+  expectDeath(data, 'Engine overheated')
+  assert(data.s.time >= min && data.s.time <= max)
+  assert.equal(data.s.heat, 1)
+  assert(data.warnings.has('OVERHEAT  /  CLIMB'))
+}
+const climb = run(hover(10), 1.75).s
+assert(climb.heat < 0.6 && climb.warning !== 'OVERHEAT  /  CLIMB')
+run(climb, 0.1)
+assert(climb.heat >= 0.6 && climb.warning === 'OVERHEAT  /  CLIMB')
+run(climb, 4, () => ({ lift: 1 }))
+assert(climb.agl > 60 && climb.heat > 0)
+run(climb, 5)
+assert.equal(climb.mode, 'fly')
+assert.equal(climb.heat, 0)
+assert.equal(climb.warning, '')
+const vent = run(flight(0, height(0, 0) + 11.62, 0), 1).s
+assert(vent.heat > run(hover(10), 1).s.heat)
+console.log('Heat warning, climb recovery and stronger vent heat passed')
 expectDeath(
   run(flight(x, y + 16, z), 5, () => ({ lift: -1 })),
   'Lava contact',
@@ -152,8 +174,18 @@ for (let cp = 1; cp <= 3; cp++) {
   console.log('Restart', cp, rest.s.mode, rest.s.reason || '')
   assert.equal(rest.s.mode, 'won')
 }
-const careful = run(spawn(), 100, keyboardPilot())
+const fly = keyboardPilot()
+let crossingHeat, peakHeat = 0
+const careful = run(spawn(), 100, (s, i) => {
+  if (s.cp === 1) {
+    crossingHeat ??= s.heat
+    peakHeat = Math.max(peakHeat, s.heat)
+  }
+  return fly(s, i)
+})
 assert.equal(careful.s.mode, 'won')
+assert(crossingHeat > 0.1 && peakHeat < 1)
+console.log('CP1 heat at crossing and peak on climb', crossingHeat.toFixed(2), peakHeat.toFixed(2))
 assert.equal(careful.s.deaths, 0)
 assert.deepEqual([...careful.cp], [0, 1, 2, 3])
 assert(careful.warnings.has('BOMB  /  EVADE') && careful.warnings.has('ASH INTAKE'))
@@ -187,6 +219,7 @@ const audio = (s) => {
 }
 const saved = spawn(1)
 saved.clock = 0.2
+assert.notDeepEqual(audio(saved), audio({ ...saved, heat: 0.5 }))
 assert.notDeepEqual(audio(saved), audio({ ...saved, clearedAt: 0 }))
 assert.deepEqual(audio(saved), audio({ ...saved, clearedAt: -1 }))
 const frames = timeline()
